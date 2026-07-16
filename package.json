@@ -16,11 +16,12 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
-  "peerDependencies": {
-    "flint-orm": "*"
+  "dependencies": {
+    "@types/argon2": "^0.15.4",
+    "argon2": "^0.44.0",
+    "flint-orm": "file:../flint-orm"
   },
   "devDependencies": {
-    "flint-orm": "workspace:*",
     "typescript": "^5.0.0",
     "bun-types": "latest"
   },
