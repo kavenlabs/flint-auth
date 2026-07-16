@@ -1,0 +1,29 @@
+{
+  "name": "flint-auth",
+  "version": "0.1.0",
+  "description": "Multi-tenant auth for SQLite, built on flint-orm",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "bun build src/index.ts --outdir dist --target node",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "flint-orm": "*"
+  },
+  "devDependencies": {
+    "flint-orm": "workspace:*",
+    "typescript": "^5.0.0",
+    "bun-types": "latest"
+  },
+  "keywords": ["auth", "sqlite", "flint-orm", "multi-tenant"],
+  "license": "MIT"
+}
