@@ -70,15 +70,19 @@ await storeB.register({ email: 'alice@store-b.com', ... });
 - `flint-orm` — peer dep (user installs both)
 - `argon2` — optional (user installs if they want default hashing)
 
-## What needs verification
+## flint-orm API used
 
-1. **flint-orm API** — check if `.selectFrom()`, `.where()`, `.insert()`, `.returning()`, `.single()` match actual flint-orm v0.7.0 API
-2. **Schema definitions** — verify `text()`, `integer()`, `.primaryKey()`, `.notNull()`, `.unique()`, `.default()` match flint-orm's column API
-3. **Return types** — verify `.returning().single()` returns the expected type
+- `table(name, columns)` — define tables
+- `text()`, `integer()` — column constructors
+- `.primaryKey()`, `.notNull()`, `.unique()`, `.default()` — column modifiers
+- `db.selectFrom(table).where(condition).single().execute()` — select one row
+- `db.insert(table).values(row).returning().execute()` — insert and return rows
+- `db.delete(table).where(condition).execute()` — delete rows
+- `eq(column, value)` — equality condition
+- `and(condition1, condition2)` — combine conditions
 
 ## Next steps
 
-1. Verify flint-orm API compatibility
-2. Write tests (use bun:sqlite in-memory like the spike)
-3. Add rate limiting (later)
-4. Add OAuth (later)
+1. Write tests (use bun:sqlite in-memory like the spike)
+2. Add rate limiting (later)
+3. Add OAuth (later)

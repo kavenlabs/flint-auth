@@ -5,9 +5,11 @@
  * No Better Auth dependency. No AsyncLocalStorage.
  * Tenant ID is explicit.
  */
+import { eq, and } from 'flint-orm';
 import { createId } from './utils';
 import { hashPassword, verifyPassword } from './crypto';
 import { generateToken, isExpired } from './session';
+import { user, session, account } from './schema';
 
 export interface FlintAuthConfig {
   /** flint-orm database instance */
@@ -90,9 +92,10 @@ export function createAuth(config: FlintAuthConfig) {
   async function register(input: RegisterInput): Promise<AuthResult> {
     // Check if email exists
     const existing = await db
-      .selectFrom('user')
-      .where('email', '=', input.email)
-      .single();
+      .selectFrom(user)
+      .where(eq(user.email, input.email))
+      .single()
+      .execute();
 
     if (existing) {
       throw new Error('Email already registered');
@@ -103,8 +106,8 @@ export function createAuth(config: FlintAuthConfig) {
     const passwordHash = await hash(input.password);
 
     // Create user
-    const user = await db
-      .insert('user')
+    const [createdUser] = await db
+      .insert(user)
       .values({
         id: userId,
         name: input.name,
@@ -115,10 +118,10 @@ export function createAuth(config: FlintAuthConfig) {
         updatedAt: now,
       })
       .returning()
-      .single();
+      .execute();
 
     // Create account (password provider)
-    await db.insert('account').values({
+    await db.insert(account).values({
       id: createId(),
       accountId: input.email,
       providerId: 'email',
@@ -129,79 +132,82 @@ export function createAuth(config: FlintAuthConfig) {
     });
 
     // Create session
-    const session = await createSession(userId);
+    const sess = await createSession(userId);
 
-    return { user, session };
+    return { user: createdUser, session: sess };
   }
 
   async function login(input: LoginInput): Promise<AuthResult> {
     // Find user by email
-    const user = await db
-      .selectFrom('user')
-      .where('email', '=', input.email)
-      .single();
+    const foundUser = await db
+      .selectFrom(user)
+      .where(eq(user.email, input.email))
+      .single()
+      .execute();
 
-    if (!user) {
+    if (!foundUser) {
       throw new Error('Invalid email or password');
     }
 
     // Find account with password
-    const account = await db
-      .selectFrom('account')
-      .where('userId', '=', user.id)
-      .where('providerId', '=', 'email')
-      .single();
+    const foundAccount = await db
+      .selectFrom(account)
+      .where(and(eq(account.userId, foundUser.id), eq(account.providerId, 'email')))
+      .single()
+      .execute();
 
-    if (!account?.password) {
+    if (!foundAccount?.password) {
       throw new Error('Invalid email or password');
     }
 
     // Verify password
-    const valid = await verify(input.password, account.password);
+    const valid = await verify(input.password, foundAccount.password);
     if (!valid) {
       throw new Error('Invalid email or password');
     }
 
     // Create session
-    const session = await createSession(user.id);
+    const sess = await createSession(foundUser.id);
 
-    return { user, session };
+    return { user: foundUser, session: sess };
   }
 
   async function getSession(token: string): Promise<{ user: User; session: Session } | null> {
-    const session = await db
-      .selectFrom('session')
-      .where('token', '=', token)
-      .single();
+    const foundSession = await db
+      .selectFrom(session)
+      .where(eq(session.token, token))
+      .single()
+      .execute();
 
-    if (!session) return null;
+    if (!foundSession) return null;
 
     // Check expiry
-    if (isExpired(session.expiresAt)) {
-      await db.delete('session').where('id', '=', session.id);
+    if (isExpired(foundSession.expiresAt)) {
+      await db.delete(session).where(eq(session.id, foundSession.id)).execute();
       return null;
     }
 
-    const user = await db
-      .selectFrom('user')
-      .where('id', '=', session.userId)
-      .single();
+    const foundUser = await db
+      .selectFrom(user)
+      .where(eq(user.id, foundSession.userId))
+      .single()
+      .execute();
 
-    if (!user) return null;
+    if (!foundUser) return null;
 
-    return { user, session };
+    return { user: foundUser, session: foundSession };
   }
 
   async function logout(token: string): Promise<void> {
-    await db.delete('session').where('token', '=', token);
+    await db.delete(session).where(eq(session.token, token)).execute();
   }
 
   async function createSession(userId: string): Promise<Session> {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + sessionExpiry * 1000);
 
-    const session = await db
-      .insert('session')
+    const [sess] = await db
+      .insert(session)
       .values({
         id: createId(),
         token: generateToken(),
@@ -211,9 +217,9 @@ export function createAuth(config: FlintAuthConfig) {
         updatedAt: now.toISOString(),
       })
       .returning()
-      .single();
+      .execute();
 
-    return session;
+    return sess;
   }
 
   return {
